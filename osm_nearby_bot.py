@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""บอทตัวที่ 2: ค้นหาโรงเรียน/วัด (shelters) และร้านค้า/ตลาด (supply_points) รอบจุดเสี่ยงภัย"""
+"""บอทตัวที่ 2: ค้นหาโรงเรียน/วัด (shelters) และร้านค้า/ตลาด (supply_points) รอบจุดเสี่ยงภัยเฉพาะกรุงเทพมหานคร พร้อมรูปภาพอัตโนมัติ"""
 import json, os, sys, time, urllib.request, urllib.parse, urllib.error
 
 OVERPASS_ENDPOINTS = [
@@ -8,6 +8,20 @@ OVERPASS_ENDPOINTS = [
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 ]
 RADIUS_M = 3000
+
+def get_shelter_img(name, amenity):
+    if amenity == "place_of_worship" or "วัด" in name:
+        return "https://images.unsplash.com/photo-1528181304800-259b08848526?w=400&q=80"
+    if amenity == "school" or "โรงเรียน" in name or "อนุบาล" in name:
+        return "https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=400&q=80"
+    return "https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&q=80"
+
+def get_supply_img(name, is_med):
+    if is_med or "โรงพยาบาล" in name or "ยา" in name:
+        return "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400&q=80"
+    if "ตลาด" in name or "marketplace" in name.lower():
+        return "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?w=400&q=80"
+    return "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=400&q=80"
 
 def http(url, method="GET", headers=None, data=None):
     h = {"User-Agent": "FloodAlertBot/1.0"}
@@ -51,15 +65,16 @@ def main():
     sid = src[0]["id"] if src else http(f"{base}/rest/v1/sources", "POST", {**H, "Prefer": "return=representation"},
             json.dumps({"name": "OpenStreetMap", "url": "https://www.openstreetmap.org", "kind": "api"}).encode())[0]["id"]
 
-    alerts = http(f"{base}/rest/v1/alerts?lat=not.is.null&lng=not.is.null&order=created_at.desc&limit=8", headers=H)
+    bkk_encoded = urllib.parse.quote("กรุงเทพมหานคร")
+    alerts = http(f"{base}/rest/v1/alerts?province=eq.{bkk_encoded}&lat=not.is.null&lng=not.is.null&order=created_at.desc&limit=8", headers=H)
     if not alerts:
-        print("ไม่พบจุดเสี่ยงภัยที่มีพิกัด")
+        print("ไม่พบจุดเสี่ยงภัยในกรุงเทพมหานครที่มีพิกัด")
         return
 
     shelters, supplies = [], []
     for a in alerts:
-        lat, lng, prov, area = a["lat"], a["lng"], a.get("province", ""), a.get("area_name", "")
-        print(f"กำลังค้นหาสถานที่รอบ: {area} ({lat}, {lng})...")
+        lat, lng, area = a["lat"], a["lng"], a.get("area_name", "")
+        print(f"กำลังค้นหาสถานที่ใน กทม. รอบ: {area} ({lat}, {lng})...")
         try:
             res = query_overpass(lat, lng)
             for el in res.get("elements", []):
@@ -75,12 +90,13 @@ def main():
                     shelters.append({
                         "name": name,
                         "area": area,
-                        "province": prov,
+                        "province": "กรุงเทพมหานคร",
                         "lat": elat,
                         "lng": elng,
                         "availability": "open",
                         "facilities": [],
                         "status": "approved",
+                        "image_url": get_shelter_img(name, amenity),
                         "source_id": sid,
                         "external_id": ext_id
                     })
@@ -91,11 +107,12 @@ def main():
                         "kind": "สถานพยาบาล" if is_med else "ร้านค้า",
                         "items": "น้ำดื่ม ยาเวชภัณฑ์" if is_med else "น้ำดื่ม อาหารแห้ง",
                         "area": area,
-                        "province": prov,
+                        "province": "กรุงเทพมหานคร",
                         "lat": elat,
                         "lng": elng,
                         "availability": "ok",
                         "status": "approved",
+                        "image_url": get_supply_img(name, is_med),
                         "source_id": sid,
                         "external_id": ext_id
                     })
@@ -113,7 +130,7 @@ def main():
         http(f"{base}/rest/v1/supply_points?on_conflict=external_id", "POST",
              {**H, "Prefer": "resolution=ignore-duplicates,return=minimal"}, json.dumps(uniq_supplies).encode())
 
-    print(f"บันทึกสำเร็จ -> ศูนย์พักพิง {len(uniq_shelters)} แห่ง | จุดเสบียง {len(uniq_supplies)} แห่ง")
+    print(f"บันทึกสำเร็จ (เฉพาะ กทม.) -> ศูนย์พักพิง {len(uniq_shelters)} แห่ง | จุดเสบียง {len(uniq_supplies)} แห่ง")
 
 if __name__ == "__main__":
     main()
