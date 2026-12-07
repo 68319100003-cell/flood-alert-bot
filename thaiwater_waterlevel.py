@@ -25,7 +25,7 @@ MAX_ITEMS = 60         # จำนวนสูงสุดต่อรอบ ก
 TZ = timezone(timedelta(hours=7))
 
 def http(url, method="GET", headers=None, body=None):
-    h = {"User-Agent": "Mozilla/5.0 (compatible; FloodAlertBot/1.0)", "Accept": "application/json"}
+    h = {"User-Agent": "FloodAlertBot/1.0", "Accept": "application/json"}
     h.update(headers or {})
     req = urllib.request.Request(url, method=method, headers=h,
                                  data=json.dumps(body).encode() if body is not None else None)
@@ -114,7 +114,7 @@ def main():
         for r in rows: print(json.dumps(r, ensure_ascii=False))
         sys.exit(1 if err else 0)
     base, key = os.environ["SUPABASE_URL"].strip().rstrip("/"), os.environ["SUPABASE_SECRET_KEY"].strip()
-    H = {"apikey": key, "Content-Type": "application/json"}
+    H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     run = None
     try:
         run = http(f"{base}/rest/v1/bot_runs", "POST", {**H, "Prefer": "return=representation"},
