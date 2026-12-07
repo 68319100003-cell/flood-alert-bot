@@ -2,7 +2,11 @@
 """บอทตัวที่ 2: ค้นหาโรงเรียน/วัด (shelters) และร้านค้า/ตลาด (supply_points) รอบจุดเสี่ยงภัย"""
 import json, os, sys, time, urllib.request, urllib.parse, urllib.error
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OVERPASS_ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+]
 RADIUS_M = 3000
 
 def http(url, method="GET", headers=None, data=None):
@@ -10,38 +14,44 @@ def http(url, method="GET", headers=None, data=None):
     h.update(headers or {})
     req = urllib.request.Request(url, method=method, headers=h, data=data)
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=45) as r:
             t = r.read().decode()
             return json.loads(t) if t else None
     except urllib.error.HTTPError as e:
         err_msg = e.read().decode(errors="replace")
-        print(f"HTTP Error {e.code} ที่ {url}: {err_msg}", file=sys.stderr)
+        print(f"HTTP Error {e.code} ที่ {url}: {err_msg[:200]}", file=sys.stderr)
         raise
 
 def query_overpass(lat, lng):
     q = f"""
-    [out:json][timeout:25];
+    [out:json][timeout:20];
     (
       node["amenity"~"school|place_of_worship|community_centre"](around:{RADIUS_M},{lat},{lng});
       way["amenity"~"school|place_of_worship|community_centre"](around:{RADIUS_M},{lat},{lng});
       node["shop"~"supermarket|convenience"](around:{RADIUS_M},{lat},{lng});
       node["amenity"~"marketplace|hospital|pharmacy"](around:{RADIUS_M},{lat},{lng});
     );
-    out center 20;
+    out center 15;
     """
-    return http(OVERPASS_URL, "POST", data=urllib.parse.urlencode({"data": q}).encode())
+    payload = urllib.parse.urlencode({"data": q}).encode()
+    for ep in OVERPASS_ENDPOINTS:
+        try:
+            return http(ep, "POST", data=payload)
+        except Exception as e:
+            print(f"เซิร์ฟเวอร์ {ep} คิวเต็ม กำลังสลับตัวสำรอง...", file=sys.stderr)
+            time.sleep(2)
+    raise RuntimeError("เซิร์ฟเวอร์ Overpass ทุกตัวไม่ว่างชั่วคราว")
 
 def main():
     base = os.environ["SUPABASE_URL"].strip().rstrip("/")
     key = os.environ["SUPABASE_SECRET_KEY"].strip()
     H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
-    # ดึง source_id ของ OpenStreetMap (ถ้าไม่มีให้สร้างใหม่)
     src = http(f"{base}/rest/v1/sources?name=eq.OpenStreetMap&select=id", headers=H)
     sid = src[0]["id"] if src else http(f"{base}/rest/v1/sources", "POST", {**H, "Prefer": "return=representation"},
             json.dumps({"name": "OpenStreetMap", "url": "https://www.openstreetmap.org", "kind": "api"}).encode())[0]["id"]
 
-    alerts = http(f"{base}/rest/v1/alerts?lat=not.is.null&lng=not.is.null&order=created_at.desc&limit=10", headers=H)
+    alerts = http(f"{base}/rest/v1/alerts?lat=not.is.null&lng=not.is.null&order=created_at.desc&limit=8", headers=H)
     if not alerts:
         print("ไม่พบจุดเสี่ยงภัยที่มีพิกัด")
         return
@@ -69,24 +79,27 @@ def main():
                         "lat": elat,
                         "lng": elng,
                         "availability": "open",
+                        "facilities": [],
                         "status": "approved",
                         "source_id": sid,
                         "external_id": ext_id
                     })
                 else:
-                    item_label = "ยาเวชภัณฑ์ การแพทย์" if amenity in ("hospital", "pharmacy") else "น้ำดื่ม อาหารแห้ง"
+                    is_med = amenity in ("hospital", "pharmacy")
                     supplies.append({
                         "name": name,
-                        "items": item_label,
+                        "kind": "สถานพยาบาล" if is_med else "ร้านค้า",
+                        "items": "น้ำดื่ม ยาเวชภัณฑ์" if is_med else "น้ำดื่ม อาหารแห้ง",
                         "area": area,
                         "province": prov,
                         "lat": elat,
                         "lng": elng,
+                        "availability": "ok",
                         "status": "approved",
                         "source_id": sid,
                         "external_id": ext_id
                     })
-            time.sleep(2)
+            time.sleep(1)
         except Exception as e:
             print("ข้ามจุดนี้เนื่องจาก:", e)
 
