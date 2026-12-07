@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """บอทตัวที่ 2: ค้นหาโรงเรียน/วัด (shelters) และร้านค้า/ตลาด (supply_points) รอบจุดเสี่ยงภัย"""
-import json, os, time, urllib.request, urllib.parse
+import json, os, sys, time, urllib.request, urllib.parse, urllib.error
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 RADIUS_M = 3000
@@ -9,9 +9,14 @@ def http(url, method="GET", headers=None, data=None):
     h = {"User-Agent": "FloodAlertBot/1.0"}
     h.update(headers or {})
     req = urllib.request.Request(url, method=method, headers=h, data=data)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        t = r.read().decode()
-        return json.loads(t) if t else None
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            t = r.read().decode()
+            return json.loads(t) if t else None
+    except urllib.error.HTTPError as e:
+        err_msg = e.read().decode(errors="replace")
+        print(f"HTTP Error {e.code} ที่ {url}: {err_msg}", file=sys.stderr)
+        raise
 
 def query_overpass(lat, lng):
     q = f"""
@@ -30,6 +35,11 @@ def main():
     base = os.environ["SUPABASE_URL"].strip().rstrip("/")
     key = os.environ["SUPABASE_SECRET_KEY"].strip()
     H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+
+    # ดึง source_id ของ OpenStreetMap (ถ้าไม่มีให้สร้างใหม่)
+    src = http(f"{base}/rest/v1/sources?name=eq.OpenStreetMap&select=id", headers=H)
+    sid = src[0]["id"] if src else http(f"{base}/rest/v1/sources", "POST", {**H, "Prefer": "return=representation"},
+            json.dumps({"name": "OpenStreetMap", "url": "https://www.openstreetmap.org", "kind": "api"}).encode())[0]["id"]
 
     alerts = http(f"{base}/rest/v1/alerts?lat=not.is.null&lng=not.is.null&order=created_at.desc&limit=10", headers=H)
     if not alerts:
@@ -59,6 +69,8 @@ def main():
                         "lat": elat,
                         "lng": elng,
                         "availability": "open",
+                        "status": "approved",
+                        "source_id": sid,
                         "external_id": ext_id
                     })
                 else:
@@ -70,7 +82,8 @@ def main():
                         "province": prov,
                         "lat": elat,
                         "lng": elng,
-                        "status": "available",
+                        "status": "approved",
+                        "source_id": sid,
                         "external_id": ext_id
                     })
             time.sleep(2)
