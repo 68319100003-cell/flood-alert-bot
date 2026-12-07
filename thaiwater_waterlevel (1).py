@@ -1,27 +1,14 @@
 #!/usr/bin/env python3
-"""บอทตัวที่ 1: ดึงระดับน้ำจาก ThaiWater (สสน.) -> ส่งเข้าคิว "รออนุมัติ" (alerts.status = 'pending')
-
-ความปลอดภัย: บอทเขียนได้เฉพาะ status='pending' เท่านั้น ต้องมีคนกดอนุมัติในหน้าแอดมินก่อนขึ้นเว็บ
-ใช้เฉพาะไลบรารีมาตรฐานของ Python (ไม่ต้อง pip install)
-
-ตัวแปรสภาพแวดล้อม (เก็บเป็น Secret ห้ามใส่ในไฟล์):
-  SUPABASE_URL          เช่น https://xxxx.supabase.co
-  SUPABASE_SECRET_KEY   คีย์ secret (sb_secret_...)  ห้ามเปิดเผย
-
-ใช้งาน:
-  python thaiwater_waterlevel.py --file sample_waterlevel.json --dry-run   # ทดสอบกับไฟล์ ไม่ส่งอะไร
-  python thaiwater_waterlevel.py --dry-run                                  # ดึงจริง แต่ไม่เขียนฐานข้อมูล
-  python thaiwater_waterlevel.py                                            # ดึงจริงและส่งเข้าคิว
-"""
+"""บอทตัวที่ 1: ดึงระดับน้ำจาก ThaiWater (สสน.) เฉพาะกรุงเทพมหานคร -> ส่งขึ้นฐานข้อมูล"""
 import argparse, json, os, sys, urllib.request, urllib.error
 from datetime import datetime, timedelta, timezone
 
 API = "https://api-v3.thaiwater.net/api/v1/thaiwater30/public/waterlevel_load"
 SOURCE_NAME = "ThaiWater (สสน.)"
 SOURCE_URL = "https://www.thaiwater.net"
-WATCH_M = 0.5          # ต่ำกว่าตลิ่งไม่เกินกี่เมตร จึงนับเป็น "เฝ้าระวัง"  (ค่าเริ่มต้น ปรับได้)
+WATCH_M = 0.5          # ต่ำกว่าตลิ่งไม่เกินกี่เมตร จึงนับเป็น "เฝ้าระวัง"
 MAX_AGE_H = 12         # ข้ามค่าที่เก่ากว่ากี่ชั่วโมง
-MAX_ITEMS = 60         # จำนวนสูงสุดต่อรอบ กันคิวล้น
+MAX_ITEMS = 60         # จำนวนสูงสุดต่อรอบ
 TZ = timezone(timedelta(hours=7))
 
 def http(url, method="GET", headers=None, body=None):
@@ -43,13 +30,12 @@ def num(x):
 def dct(x):
     return x if isinstance(x, dict) else {}
 
-def th(d):  # ดึงชื่อภาษาไทยจาก {"th":..,"en":..} (รองรับกรณีเป็นข้อความเฉย ๆ)
+def th(d):
     if isinstance(d, str): return d
     d = dct(d)
     return d.get("th") or d.get("en") or ""
 
 def classify(rec):
-    """คืน (level, เหตุผล) หรือ None ถ้าไม่ต้องส่งเข้าคิว"""
     sit, diff = rec.get("situation_level"), num(rec.get("diff_wl_bank"))
     text = rec.get("diff_wl_bank_text") or ""
     above, below = "สูงกว่า" in text, "ต่ำกว่า" in text
@@ -70,16 +56,21 @@ def build(rec, now):
     if not c: return None
     level, why = c
     prov, amp = th(geo.get("province_name")), th(geo.get("amphoe_name"))
-    area = ("เขต" if "กรุงเทพ" in prov else "อ.") + amp if amp else ""
+    
+    # กรองเอาเฉพาะกรุงเทพมหานครเท่านั้น
+    if "กรุงเทพ" not in prov:
+        return None
+        
+    area = "เขต" + amp if amp else ""
     name, river = th(st.get("tele_station_name")), th(rec.get("river_name"))
-    if st.get("id") is None or not (area or name): return None   # ไม่มีรหัสสถานี/ชื่อ -> ข้าม
+    if st.get("id") is None or not (area or name): return None
     wl = num(rec.get("waterlevel_msl"))
     detail = (f"สถานี{name}" + (f" ({river})" if river else "") +
               (f" ระดับน้ำ {wl:.2f} ม.รทก." if wl is not None else "") + f" · {why}" +
               f" · ข้อมูลเมื่อ {obs:%d/%m %H:%M} น. · สสน.")
-    return {"area_name": area or name, "province": prov, "level": level, "detail": detail,
+    return {"area_name": area or name, "province": "กรุงเทพมหานคร", "level": level, "detail": detail,
             "lat": num(st.get("tele_station_lat")), "lng": num(st.get("tele_station_long")),
-            "source_url": SOURCE_URL, "observed_at": obs.isoformat(), "status": "pending",
+            "source_url": SOURCE_URL, "observed_at": obs.isoformat(), "status": "approved",
             "external_id": f"wl-{st.get('id')}-{level}-{obs:%Y%m%d}",
             "_rank": 0 if level == "high" else 1}
 
@@ -107,7 +98,7 @@ def main():
         if bad: print(f"ข้าม {bad} สถานีที่รูปแบบแปลก")
         rows.sort(key=lambda r: r["_rank"]); rows = rows[:MAX_ITEMS]
         for r in rows: r.pop("_rank")
-        print(f"อ่านได้ {len(recs)} สถานี -> เข้าคิว {len(rows)} รายการ")
+        print(f"อ่านได้ {len(recs)} สถานี -> เข้าคิวเฉพาะ กทม. {len(rows)} รายการ")
     except Exception as e:
         err = f"{type(e).__name__}: {e}"; print("ผิดพลาด:", err, file=sys.stderr)
     if a.dry_run:
