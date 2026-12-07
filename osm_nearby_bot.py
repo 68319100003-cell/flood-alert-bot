@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""บอทตัวที่ 2: ดึงพิกัดจุดเสี่ยงภัยจาก Supabase -> ค้นหาโรงเรียน/วัด (ที่พักพิง) และร้านค้า/ตลาด (เสบียง) จริงในรัศมี 3 กม."""
-import json, os, sys, time, urllib.request, urllib.parse
+"""บอทตัวที่ 2: ค้นหาโรงเรียน/วัด (shelters) และร้านค้า/ตลาด (supply_points) รอบจุดเสี่ยงภัย"""
+import json, os, time, urllib.request, urllib.parse
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-RADIUS_M = 3000  # ค้นหารัศมี 3 กิโลเมตรรอบจุดเสี่ยง
+RADIUS_M = 3000
 
 def http(url, method="GET", headers=None, data=None):
     h = {"User-Agent": "FloodAlertBot/1.0"}
@@ -31,7 +31,6 @@ def main():
     key = os.environ["SUPABASE_SECRET_KEY"].strip()
     H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
-    # 1. ดึงรายการจุดเสี่ยงภัยล่าสุด (ทั้ง pending และ approved) ที่มีพิกัด
     alerts = http(f"{base}/rest/v1/alerts?lat=not.is.null&lng=not.is.null&order=created_at.desc&limit=10", headers=H)
     if not alerts:
         print("ไม่พบจุดเสี่ยงภัยที่มีพิกัด")
@@ -54,21 +53,30 @@ def main():
                 amenity = tags.get("amenity", "")
                 if amenity in ("school", "place_of_worship", "community_centre"):
                     shelters.append({
-                        "name": name, "district": area, "province": prov,
-                        "lat": elat, "lng": elng, "capacity": 150, "available": 150,
-                        "status": "available", "external_id": ext_id
+                        "name": name,
+                        "area": area,
+                        "province": prov,
+                        "lat": elat,
+                        "lng": elng,
+                        "availability": "open",
+                        "external_id": ext_id
                     })
                 else:
                     item_label = "ยาเวชภัณฑ์ การแพทย์" if amenity in ("hospital", "pharmacy") else "น้ำดื่ม อาหารแห้ง"
                     supplies.append({
-                        "name": name, "items": item_label, "district": area, "province": prov,
-                        "lat": elat, "lng": elng, "status": "in_stock", "external_id": ext_id
+                        "name": name,
+                        "items": item_label,
+                        "area": area,
+                        "province": prov,
+                        "lat": elat,
+                        "lng": elng,
+                        "status": "available",
+                        "external_id": ext_id
                     })
-            time.sleep(2)  # หน่วงเวลาป้องกัน Overpass API บล็อก
+            time.sleep(2)
         except Exception as e:
             print("ข้ามจุดนี้เนื่องจาก:", e)
 
-    # ลบรายการซ้ำตาม external_id
     uniq_shelters = list({x["external_id"]: x for x in shelters}.values())
     uniq_supplies = list({x["external_id"]: x for x in supplies}.values())
 
@@ -76,7 +84,7 @@ def main():
         http(f"{base}/rest/v1/shelters?on_conflict=external_id", "POST",
              {**H, "Prefer": "resolution=ignore-duplicates,return=minimal"}, json.dumps(uniq_shelters).encode())
     if uniq_supplies:
-        http(f"{base}/rest/v1/supplies?on_conflict=external_id", "POST",
+        http(f"{base}/rest/v1/supply_points?on_conflict=external_id", "POST",
              {**H, "Prefer": "resolution=ignore-duplicates,return=minimal"}, json.dumps(uniq_supplies).encode())
 
     print(f"บันทึกสำเร็จ -> ศูนย์พักพิง {len(uniq_shelters)} แห่ง | จุดเสบียง {len(uniq_supplies)} แห่ง")
