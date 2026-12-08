@@ -1,0 +1,51 @@
+name: Sync External Flood Data
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Bangkok Flood & Rain Telemetry
+        run: |
+          python3 - << 'EOF'
+          import urllib.request, json, datetime
+
+          flood_url = "https://flood-api.open-meteo.com/v1/flood?latitude=13.7563&longitude=100.5018&daily=river_discharge&forecast_days=1"
+          rain_url = "https://api.open-meteo.com/v1/forecast?latitude=13.7563&longitude=100.5018&current=precipitation"
+
+          fl = json.loads(urllib.request.urlopen(flood_url, timeout=15).read().decode())
+          rn = json.loads(urllib.request.urlopen(rain_url, timeout=15).read().decode())
+
+          discharge = fl.get("daily", {}).get("river_discharge", [0])[0] or 0
+          rain_mm = rn.get("current", {}).get("precipitation", 0) or 0
+
+          high_risk = 1 if (discharge >= 1800 or rain_mm >= 35) else 0
+          watch = 1 if (discharge >= 900 or rain_mm >= 10) else 0
+          safe = 1 if (high_risk == 0 and watch == 0) else 0
+
+          out = {
+            "updated_at": datetime.datetime.utcnow().isoformat() + "Z",
+            "source": "Open-Meteo Flood & Weather API (กทม.)",
+            "discharge": discharge,
+            "rain_mm": rain_mm,
+            "high_risk": high_risk,
+            "watch": watch,
+            "safe": safe
+          }
+          with open("data.json", "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+          EOF
+      - name: Commit updated data.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update external flood telemetry"
+          git push
