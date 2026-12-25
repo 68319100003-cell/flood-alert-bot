@@ -108,8 +108,11 @@ def main():
             res = query_overpass(lat, lng)
             for el in res.get("elements", []):
                 tags = el.get("tags", {})
-                name = tags.get("name:th") or tags.get("name")
-                if not name: continue
+               name = tags.get("name:th") or tags.get("name")
+            if not name: continue
+            branch = tags.get("branch") or tags.get("addr:street") or tags.get("addr:subdistrict") or area
+            if branch and branch not in name:
+                name = f"{name} (สาขา{branch})"
                 elat = el.get("lat") or el.get("center", {}).get("lat")
                 elng = el.get("lon") or el.get("center", {}).get("lon")
                 ext_id = f"osm-{el['type']}-{el['id']}"
