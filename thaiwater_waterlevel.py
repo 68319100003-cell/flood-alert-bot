@@ -105,7 +105,7 @@ def main():
         for r in rows: print(json.dumps(r, ensure_ascii=False))
         sys.exit(1 if err else 0)
     base, key = os.environ["SUPABASE_URL"].strip().rstrip("/"), os.environ["SUPABASE_SECRET_KEY"].strip()
-    H = {"apikey": key, "Content-Type": "application/json"}
+   H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     run = None
     try:
         run = http(f"{base}/rest/v1/bot_runs", "POST", {**H, "Prefer": "return=representation"},
