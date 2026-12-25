@@ -9,20 +9,49 @@ OVERPASS_ENDPOINTS = [
 ]
 RADIUS_M = 3000
 
-def get_shelter_img(name, amenity):
-    if amenity == "place_of_worship" or "วัด" in name:
-        return "https://images.unsplash.com/photo-1528181304800-259b08848526?w=400&q=80"
-    if amenity == "school" or "โรงเรียน" in name or "อนุบาล" in name:
-        return "https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=400&q=80"
-    return "https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&q=80"
+_IMG_CACHE = {}
 
-def get_supply_img(name, is_med):
-    if is_med or "โรงพยาบาล" in name or "ยา" in name:
-        return "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400&q=80"
-    if "ตลาด" in name or "marketplace" in name.lower():
-        return "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?w=400&q=80"
-    return "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=400&q=80"
+def fetch_real_image(tags, name):
+    """ดึงรูปถ่ายจริงจาก Wikimedia Commons / Wikipedia (ถ้าไม่มีจะคืนค่าว่างเพื่อแสดงไอคอนแทน)"""
+    if name in _IMG_CACHE:
+        return _IMG_CACHE[name]
 
+    img = ""
+    # 1) ถ้าใน OSM มีแท็ก wikidata ให้ดึงรูปหลักจาก Wikidata/Wikipedia
+    wd = tags.get("wikidata")
+    if wd:
+        try:
+            url = f"https://www.wikidata.org/wiki/Special:EntityData/{urllib.parse.quote(wd)}.json"
+            data = http(url)
+            claims = data.get("entities", {}).get(wd, {}).get("claims", {})
+            if "P18" in claims:  # P18 = image property บน Wikidata
+                filename = claims["P18"][0]["mainsnak"]["datavalue"]["value"]
+                img = f"https://commons.wikimedia.org/wiki/Special:FilePath/{urllib.parse.quote(filename)}?width=400"
+        except Exception:
+            pass
+
+    # 2) ถ้ายังไม่มีรูป ลองค้นหาจาก Wikipedia ภาษาไทย (เหมาะกับวัด/โรงเรียน/โรงพยาบาลที่มีชื่อเสียง)
+    if not img and len(name) >= 4:
+        try:
+            q = urllib.parse.quote(name)
+            url = f"https://th.wikipedia.org/w/api.php?action=query&titles={q}&prop=pageimages&format=json&pithumbsize=400&redirects=1"
+            data = http(url)
+            pages = data.get("query", {}).get("pages", {})
+            for p in pages.values():
+                if "thumbnail" in p and "source" in p["thumbnail"]:
+                    img = p["thumbnail"]["source"]
+                    break
+        except Exception:
+            pass
+
+    _IMG_CACHE[name] = img
+    return img
+
+def get_shelter_img(name, amenity, tags=None):
+    return fetch_real_image(tags or {}, name)
+
+def get_supply_img(name, is_med, tags=None):
+    return fetch_real_image(tags or {}, name)
 def http(url, method="GET", headers=None, data=None):
     h = {"User-Agent": "FloodAlertBot/1.0"}
     h.update(headers or {})
@@ -96,7 +125,7 @@ def main():
                         "availability": "open",
                         "facilities": [],
                         "status": "approved",
-                        "image_url": get_shelter_img(name, amenity),
+                        "image_url": get_shelter_img(name, amenity, tags),
                         "source_id": sid,
                         "external_id": ext_id
                     })
@@ -112,7 +141,8 @@ def main():
                         "lng": elng,
                         "availability": "ok",
                         "status": "approved",
-                        "image_url": get_supply_img(name, is_med),
+                       "image_url": get_supply_img(name, is_med, tags),
+
                         "source_id": sid,
                         "external_id": ext_id
                     })
