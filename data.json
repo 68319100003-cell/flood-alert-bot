@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-25T07:58:28.942945Z",
+  "updated_at": "2026-12-25T08:50:24.585467Z",
   "source": "Open-Meteo Flood & Weather API (กทม.)",
   "discharge": 0.01,
-  "rain_mm": 0.05,
+  "rain_mm": 0.03,
   "high_risk": 0,
   "watch": 0,
   "safe": 1
