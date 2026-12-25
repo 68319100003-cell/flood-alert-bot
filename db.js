@@ -91,5 +91,5 @@ window.dbQ=function(i,ok){var o=Q[i];if(!o||!S)return;
 window.dbSetSos=function(r,a){if(!S||!r[6])return;
  api("/rest/v1/sos_requests?id=eq."+r[6],{method:"PATCH",prefer:"return=minimal",body:{status:{fwd:"forwarded",done:"done"}[a]}},S.t).catch(fail)};
 try{shelters.length=areas.length=supplies.length=reqs.length=pins.length=0;draw()}catch(e){}
-load();setInterval(function(){load();adminLoad()},30000);dbRestore();
+load();setInterval(function(){if(document.querySelector(".leaflet-popup"))return;load();adminLoad()},120000);dbRestore();
 })();
