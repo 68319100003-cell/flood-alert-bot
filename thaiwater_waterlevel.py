@@ -70,7 +70,9 @@ def build(rec, now):
               f" · ข้อมูลเมื่อ {obs:%d/%m %H:%M} น. · สสน.")
     return {"area_name": area or name, "province": "กรุงเทพมหานคร", "level": level, "detail": detail,
             "lat": num(st.get("tele_station_lat")), "lng": num(st.get("tele_station_long")),
-            "source_url": SOURCE_URL, "observed_at": obs.isoformat(), "status": "approved",
+           "source_url": SOURCE_URL, "observed_at": obs.isoformat(), "status": "approved",
+            "approved_at": now.isoformat(),
+            "expires_at": (now + timedelta(hours=12)).isoformat(),
             "external_id": f"wl-{st.get('id')}-{level}-{obs:%Y%m%d}",
             "_rank": 0 if level == "high" else 1}
 
