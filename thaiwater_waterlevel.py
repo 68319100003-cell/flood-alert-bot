@@ -56,11 +56,11 @@ def build(rec, now):
     if not c: return None
     level, why = c
     prov, amp = th(geo.get("province_name")), th(geo.get("amphoe_name"))
-    
+
     # กรองเอาเฉพาะกรุงเทพมหานครเท่านั้น
     if "กรุงเทพ" not in prov:
         return None
-        
+
     area = "เขต" + amp if amp else ""
     name, river = th(st.get("tele_station_name")), th(rec.get("river_name"))
     if st.get("id") is None or not (area or name): return None
@@ -70,7 +70,7 @@ def build(rec, now):
               f" · ข้อมูลเมื่อ {obs:%d/%m %H:%M} น. · สสน.")
     return {"area_name": area or name, "province": "กรุงเทพมหานคร", "level": level, "detail": detail,
             "lat": num(st.get("tele_station_lat")), "lng": num(st.get("tele_station_long")),
-           "source_url": SOURCE_URL, "observed_at": obs.isoformat(), "status": "approved",
+            "source_url": SOURCE_URL, "observed_at": obs.isoformat(), "status": "approved",
             "approved_at": now.isoformat(),
             "expires_at": (now + timedelta(hours=12)).isoformat(),
             "external_id": f"wl-{st.get('id')}-{level}-{obs:%Y%m%d}",
@@ -107,7 +107,7 @@ def main():
         for r in rows: print(json.dumps(r, ensure_ascii=False))
         sys.exit(1 if err else 0)
     base, key = os.environ["SUPABASE_URL"].strip().rstrip("/"), os.environ["SUPABASE_SECRET_KEY"].strip()
-   H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     run = None
     try:
         run = http(f"{base}/rest/v1/bot_runs", "POST", {**H, "Prefer": "return=representation"},
