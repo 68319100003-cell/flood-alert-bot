@@ -37,11 +37,35 @@ function load(){return Promise.all([
 
  stats={R:c.r,W:c.w,S:c.s,A:0};draw();showStats()}).catch(function(err){console.error(err);toast("โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่")})}
 
-window.send=function(){var n=fn.value.trim(),l=fl.value.trim(),p=fp.value.trim();
- if(!n||p.length<8||p.length>20||l.length<3){toast("กรุณากรอกชื่อ เบอร์โทร 8–20 ตัว และพิกัดอย่างน้อย 3 ตัวอักษร");return}
- api("/rest/v1/sos_requests",{method:"POST",prefer:"return=minimal",body:{name:n,phone:p,location_text:l,detail:fd.value.trim()}}).then(function(){
-  sos.close();fn.value=fp.value=fl.value=fd.value="";toast("🚨 บันทึกคำขอแล้ว (ยังไม่ส่งถึงเจ้าหน้าที่โดยตรง) ฉุกเฉินโทร 1555 / 1784");if(S)adminLoad()
- }).catch(function(e){var m=e.message||"";toast(/check constraint/i.test(m)?"ข้อมูลไม่ตรงเงื่อนไข (เบอร์ 8–20 ตัว พิกัด 3 ตัวอักษรขึ้นไป)":"ส่งไม่สำเร็จ ("+m.slice(0,40)+") โทร 1555 / 1784 โดยตรง")})};
+window.send = function(){
+  var n = fn.value.trim(), l = fl.value.trim(), p = fp.value.trim(), desc = fd.value.trim();
+  if(!n || p.length < 8 || p.length > 20 || l.length < 3){
+    toast("กรุณากรอกชื่อ เบอร์โทร 8–20 ตัว และพิกัดอย่างน้อย 3 ตัวอักษร");
+    return;
+  }
+  api("/rest/v1/sos_requests", {
+    method: "POST",
+    prefer: "return=minimal",
+    body: { name: n, phone: p, location_text: l, detail: desc }
+  }).then(function(){
+    var d = new Date(), t = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+    reqs.unshift(["ขอความช่วยเหลือจาก " + n, "พิกัด: " + l, t, p, desc, "new"]);
+    draw();
+    sos.close();
+    fn.value = fp.value = fl.value = fd.value = "";
+    if(typeof window.launchSosBot === "function"){
+      window.launchSosBot({ name: n, phone: p, loc: l, desc: desc, time: t });
+    } else {
+      toast("🚨 บันทึกคำขอแล้ว (ยังไม่ส่งถึงเจ้าหน้าที่โดยตรง) ฉุกเฉินโทร 1555 / 1784");
+    }
+    if(S) adminLoad();
+  }).catch(function(e){
+    var m = e.message || "";
+    toast(/check constraint/i.test(m)
+      ? "ข้อมูลไม่ตรงเงื่อนไข (เบอร์ 8–20 ตัว พิกัด 3 ตัวอักษรขึ้นไป)"
+      : "ส่งไม่สำเร็จ (" + m.slice(0,40) + ") โทร 1555 / 1784 โดยตรง");
+  });
+};
 
 function enter(r){S={t:r.access_token};return api("/rest/v1/admins?select=user_id",{},S.t).then(function(rows){
  if(!rows||!rows.length){S=null;lgErr("บัญชีนี้ไม่มีสิทธิ์แอดมิน");return false}
