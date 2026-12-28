@@ -50,7 +50,6 @@ def query_overpass(lat, lng):
             time.sleep(1)
     raise RuntimeError(f"Overpass ล้มเหลวทุกเซิร์ฟเวอร์: {last_err}")
 
-# แคชรูปภาพเพื่อไม่ให้ยิง API ซ้ำ ๆ ในรอบเดียวกัน
 IMG_CACHE = {}
 
 def fetch_wikimedia_image(name):
@@ -98,16 +97,13 @@ def main():
     base = os.environ["SUPABASE_URL"].strip().rstrip("/")
     key = os.environ["SUPABASE_SECRET_KEY"].strip()
     H = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-    now = datetime.now(TZ).isoformat()
 
-    # ดึง source_id
     src = http(f"{base}/rest/v1/sources?name=eq.{urllib.parse.quote(SOURCE_NAME)}&select=id", headers=H)
     sid = src[0]["id"] if src else http(
         f"{base}/rest/v1/sources", "POST", {**H, "Prefer": "return=representation"},
         {"name": SOURCE_NAME, "url": SOURCE_URL, "kind": "api"}
     )[0]["id"]
 
-    # ดึงจุดแจ้งเตือนล่าสุดใน กทม. (ไม่เกิน 5 จุด เพื่อไม่ให้ติด Rate Limit)
     alerts = http(
         f"{base}/rest/v1/alerts?status=eq.approved&lat=not.is.null&lng=not.is.null"
         f"&order=observed_at.desc&limit=5&select=area_name,lat,lng",
@@ -115,7 +111,6 @@ def main():
     ) or []
 
     if not alerts:
-        # ค่าเริ่มต้นใจกลาง กทม. กรณีไม่มีจุดแจ้งเตือนที่ active
         alerts = [{"area_name": "เขตพระนคร", "lat": 13.7563, "lng": 100.5018}]
 
     shelters, supplies = [], []
@@ -178,14 +173,12 @@ def main():
         except Exception as e:
             print(f"ข้าม {area} เนื่องจาก: {e}", file=sys.stderr)
 
-    # ส่งเข้า Supabase แบบ Merge-Duplicates (อัปเดตทับข้อมูลเดิมอัตโนมัติ)
     upsert_h = {**H, "Prefer": "resolution=merge-duplicates,return=minimal"}
     if shelters:
-        http(f"{base}/rest/v1/shelters?on_conflict=source_id,external_id", "POST", upsert_h, shelters)
+        http(f"{base}/rest/v1/shelters?on_conflict=external_id", "POST", upsert_h, shelters)
         print(f"อัปเดตศูนย์พักพิงสำเร็จ {len(shelters)} แห่ง")
     if supplies:
-        # ส่งเข้าตาราง supply_points (ตามโครงสร้างจริงใน Supabase)
-        http(f"{base}/rest/v1/supply_points?on_conflict=source_id,external_id", "POST", upsert_h, supplies)
+        http(f"{base}/rest/v1/supply_points?on_conflict=external_id", "POST", upsert_h, supplies)
         print(f"อัปเดตจุดเสบียงสำเร็จ {len(supplies)} แห่ง")
 
 if __name__ == "__main__":
