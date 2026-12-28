@@ -77,20 +77,20 @@ def fetch_wikimedia_image(name):
 
 # โลโก้/ภาพตัวแทนสำหรับแบรนด์และประเภทสถานที่ (โหลดไว ไม่โดนบล็อก)
 BRAND_IMAGES = {
-    "7-eleven": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/7-eleven_logo.svg/512px-7-eleven_logo.svg.png",
-    "7 eleven": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/7-eleven_logo.svg/512px-7-eleven_logo.svg.png",
-    "familymart": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/ba/FamilyMart_logo.svg/512px-FamilyMart_logo.svg.png",
-    "lotus": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Lotus%27s_logo.svg/512px-Lotus%27s_logo.svg.png",
-    "tops": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Tops_Market_Logo.svg/512px-Tops_Market_Logo.svg.png",
-    "ท็อปส์": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Tops_Market_Logo.svg/512px-Tops_Market_Logo.svg.png",
-    "big c": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Big_C_Logo.svg/512px-Big_C_Logo.svg.png",
-    "makro": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Makro_logo.svg/512px-Makro_logo.svg.png",
-    "foodland": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80",
-    "villa market": "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80",
-    "lemon farm": "https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=600&q=80",
-    "cj": "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80",
-    "lawson": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Lawson_logo.svg/512px-Lawson_logo.svg.png",
-    "mini big c": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Big_C_Logo.svg/512px-Big_C_Logo.svg.png",
+    "7-eleven": "https://www.google.com/s2/favicons?domain=7eleven.co.th&sz=256",
+    "7 eleven": "https://www.google.com/s2/favicons?domain=7eleven.co.th&sz=256",
+    "familymart": "https://www.google.com/s2/favicons?domain=family.co.jp&sz=256",
+    "lotus": "https://www.google.com/s2/favicons?domain=lotuss.com&sz=256",
+    "tops": "https://www.google.com/s2/favicons?domain=tops.co.th&sz=256",
+    "ท็อปส์": "https://www.google.com/s2/favicons?domain=tops.co.th&sz=256",
+    "big c": "https://www.google.com/s2/favicons?domain=bigc.co.th&sz=256",
+    "mini big c": "https://www.google.com/s2/favicons?domain=bigc.co.th&sz=256",
+    "makro": "https://www.google.com/s2/favicons?domain=makro.pro&sz=256",
+    "foodland": "https://www.google.com/s2/favicons?domain=foodland.co.th&sz=256",
+    "villa market": "https://www.google.com/s2/favicons?domain=villamarket.com&sz=256",
+    "lemon farm": "https://www.google.com/s2/favicons?domain=lemonfarm.com&sz=256",
+    "cj": "https://www.google.com/s2/favicons?domain=cjexpress.co.th&sz=256",
+    "lawson": "https://www.google.com/s2/favicons?domain=lawson108.com&sz=256",
 }
 
 def get_shelter_img(name, amenity, tags):
