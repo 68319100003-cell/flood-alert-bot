@@ -77,17 +77,20 @@ def fetch_wikimedia_image(name):
 
 # โลโก้/ภาพตัวแทนสำหรับแบรนด์และประเภทสถานที่ (โหลดไว ไม่โดนบล็อก)
 BRAND_IMAGES = {
-    "7-eleven": "https://cdn.worldvectorlogo.com/logos/7-eleven.svg",
-    "7 eleven": "https://cdn.worldvectorlogo.com/logos/7-eleven.svg",
-    "familymart": "https://cdn.worldvectorlogo.com/logos/familymart-1.svg",
+    "7-eleven": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/7-eleven_logo.svg/512px-7-eleven_logo.svg.png",
+    "7 eleven": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/7-eleven_logo.svg/512px-7-eleven_logo.svg.png",
+    "familymart": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/ba/FamilyMart_logo.svg/512px-FamilyMart_logo.svg.png",
     "lotus": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Lotus%27s_logo.svg/512px-Lotus%27s_logo.svg.png",
     "tops": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Tops_Market_Logo.svg/512px-Tops_Market_Logo.svg.png",
     "ท็อปส์": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Tops_Market_Logo.svg/512px-Tops_Market_Logo.svg.png",
-    "big c": "https://cdn.worldvectorlogo.com/logos/big-c-supercenter.svg",
-    "makro": "https://cdn.worldvectorlogo.com/logos/makro-2.svg",
+    "big c": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Big_C_Logo.svg/512px-Big_C_Logo.svg.png",
+    "makro": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Makro_logo.svg/512px-Makro_logo.svg.png",
     "foodland": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80",
     "villa market": "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80",
     "lemon farm": "https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=600&q=80",
+    "cj": "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80",
+    "lawson": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Lawson_logo.svg/512px-Lawson_logo.svg.png",
+    "mini big c": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Big_C_Logo.svg/512px-Big_C_Logo.svg.png",
 }
 
 def get_shelter_img(name, amenity, tags):
