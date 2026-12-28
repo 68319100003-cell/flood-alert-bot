@@ -54,11 +54,11 @@ IMG_CACHE = {}
 
 def fetch_wikimedia_image(name):
     """ค้นหารูปถ่ายจริงจาก Wikipedia/Wikimedia ภาษาไทยและอังกฤษ"""
-    if name in IMG_CACHE:
-        return IMG_CACHE[name]
     clean = name.split("(")[0].strip()
-    if len(clean) < 3 or "7-eleven" in clean.lower():
+    if len(clean) < 3:
         return None
+    if clean in IMG_CACHE:
+        return IMG_CACHE[clean]
     for lang in ("th", "en"):
         try:
             u = (f"https://{lang}.wikipedia.org/w/api.php?action=query&format=json"
@@ -68,12 +68,27 @@ def fetch_wikimedia_image(name):
             for p in pages.values():
                 src = p.get("thumbnail", {}).get("source")
                 if src:
-                    IMG_CACHE[name] = src
+                    IMG_CACHE[clean] = src
                     return src
         except Exception:
             pass
-    IMG_CACHE[name] = None
+    IMG_CACHE[clean] = None
     return None
+
+# โลโก้/ภาพตัวแทนสำหรับแบรนด์และประเภทสถานที่ (โหลดไว ไม่โดนบล็อก)
+BRAND_IMAGES = {
+    "7-eleven": "https://cdn.worldvectorlogo.com/logos/7-eleven.svg",
+    "7 eleven": "https://cdn.worldvectorlogo.com/logos/7-eleven.svg",
+    "familymart": "https://cdn.worldvectorlogo.com/logos/familymart-1.svg",
+    "lotus": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Lotus%27s_logo.svg/512px-Lotus%27s_logo.svg.png",
+    "tops": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Tops_Market_Logo.svg/512px-Tops_Market_Logo.svg.png",
+    "ท็อปส์": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Tops_Market_Logo.svg/512px-Tops_Market_Logo.svg.png",
+    "big c": "https://cdn.worldvectorlogo.com/logos/big-c-supercenter.svg",
+    "makro": "https://cdn.worldvectorlogo.com/logos/makro-2.svg",
+    "foodland": "https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80",
+    "villa market": "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80",
+    "lemon farm": "https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=600&q=80",
+}
 
 def get_shelter_img(name, amenity, tags):
     img = fetch_wikimedia_image(name)
@@ -81,17 +96,40 @@ def get_shelter_img(name, amenity, tags):
         return img
     if tags.get("wikimedia_commons"):
         return f"https://commons.wikimedia.org/wiki/Special:FilePath/{urllib.parse.quote(tags['wikimedia_commons'])}"
-    return ""
+    if amenity == "school":
+        return "https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=600&q=80"
+    if amenity == "place_of_worship":
+        return "https://images.unsplash.com/photo-1563492065599-3520f775eeed?w=600&q=80"
+    return "https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&q=80"
 
 def get_supply_img(name, is_med):
-    if "7-eleven" in name.lower():
-        return "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/7-eleven_logo.svg/512px-7-eleven_logo.svg.png"
+    nl = name.lower()
+    for kw, url in BRAND_IMAGES.items():
+        if kw in nl:
+            return url
     img = fetch_wikimedia_image(name)
     if img:
         return img
     if is_med:
-        return "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Red_Cross_icon.svg/512px-Red_Cross_icon.svg.png"
-    return ""
+        return "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&q=80"
+    return "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80"
+
+def format_place_name(base_name, tags, area, el_id):
+    """จัดรูปแบบชื่อสถานที่และสาขาให้เป็นธรรมชาติและไม่ซ้ำกัน"""
+    branch = tags.get("branch")
+    street = tags.get("addr:street")
+    subdist = tags.get("addr:subdistrict")
+    short_id = str(el_id)[-3:]  # เลขท้าย 3 หลักสำหรับแยกสาขาที่ชื่อเหมือนกัน
+
+    if branch and branch not in base_name:
+        return f"{base_name} (สาขา{branch})"
+    if street and street not in base_name:
+        return f"{base_name} ({street})"
+    if subdist and subdist not in base_name:
+        return f"{base_name} ({subdist})"
+    if area and area not in base_name:
+        return f"{base_name} ({area} #{short_id})"
+    return base_name
 
 def main():
     base = os.environ["SUPABASE_URL"].strip().rstrip("/")
@@ -128,12 +166,11 @@ def main():
                 seen_ids.add(ext_id)
 
                 tags = el.get("tags", {})
-                name = tags.get("name:th") or tags.get("name")
-                if not name:
+                raw_name = tags.get("name:th") or tags.get("name")
+                if not raw_name:
                     continue
-                branch = tags.get("branch") or tags.get("addr:street") or tags.get("addr:subdistrict") or area
-                if branch and branch not in name:
-                    name = f"{name} (สาขา{branch})"
+
+                name = format_place_name(raw_name, tags, area, el["id"])
 
                 elat = el.get("lat") or el.get("center", {}).get("lat")
                 elng = el.get("lon") or el.get("center", {}).get("lon")
@@ -151,7 +188,7 @@ def main():
                         "availability": "open",
                         "facilities": [],
                         "status": "approved",
-                        "image_url": get_shelter_img(name, amenity, tags),
+                        "image_url": get_shelter_img(raw_name, amenity, tags),
                         "source_id": sid,
                         "external_id": ext_id,
                     })
@@ -166,7 +203,7 @@ def main():
                         "lat": elat,
                         "lng": elng,
                         "status": "approved",
-                        "image_url": get_supply_img(name, is_med),
+                        "image_url": get_supply_img(raw_name, is_med),
                         "source_id": sid,
                         "external_id": ext_id,
                     })
