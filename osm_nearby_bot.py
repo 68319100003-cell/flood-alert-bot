@@ -79,10 +79,13 @@ def fetch_wikimedia_image(name):
 BRAND_IMAGES = {
     "7-eleven": "https://www.google.com/s2/favicons?domain=7eleven.co.th&sz=256",
     "7 eleven": "https://www.google.com/s2/favicons?domain=7eleven.co.th&sz=256",
-    "familymart": "https://www.google.com/s2/favicons?domain=family.co.jp&sz=256",
+    "familymart": "https://www.google.com/s2/favicons?domain=familymart.co.th&sz=256",
+    "family mart": "https://www.google.com/s2/favicons?domain=familymart.co.th&sz=256",
     "lotus": "https://www.google.com/s2/favicons?domain=lotuss.com&sz=256",
     "tops": "https://www.google.com/s2/favicons?domain=tops.co.th&sz=256",
     "ท็อปส์": "https://www.google.com/s2/favicons?domain=tops.co.th&sz=256",
+    "เซ็นทรัล ฟูดฮอลล์": "https://www.google.com/s2/favicons?domain=centralfoodhall.com&sz=256",
+    "central food hall": "https://www.google.com/s2/favicons?domain=centralfoodhall.com&sz=256",
     "big c": "https://www.google.com/s2/favicons?domain=bigc.co.th&sz=256",
     "mini big c": "https://www.google.com/s2/favicons?domain=bigc.co.th&sz=256",
     "makro": "https://www.google.com/s2/favicons?domain=makro.pro&sz=256",
@@ -91,7 +94,46 @@ BRAND_IMAGES = {
     "lemon farm": "https://www.google.com/s2/favicons?domain=lemonfarm.com&sz=256",
     "cj": "https://www.google.com/s2/favicons?domain=cjexpress.co.th&sz=256",
     "lawson": "https://www.google.com/s2/favicons?domain=lawson108.com&sz=256",
+    "ลอว์สัน": "https://www.google.com/s2/favicons?domain=lawson108.com&sz=256",
+    "ufm": "https://www.google.com/s2/favicons?domain=ufmfujisuper.com&sz=256",
+    "fuji super": "https://www.google.com/s2/favicons?domain=ufmfujisuper.com&sz=256",
 }
+
+SCHOOL_IMGS = [
+    "https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=600&q=80",
+    "https://images.unsplash.com/photo-1562774053-701939374585?w=600&q=80",
+    "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=600&q=80",
+    "https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600&q=80",
+]
+
+TEMPLE_IMGS = [
+    "https://images.unsplash.com/photo-1563492065599-3520f775eeed?w=600&q=80",
+    "https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80",
+    "https://images.unsplash.com/photo-1508009603885-50cf7c579365?w=600&q=80",
+    "https://images.unsplash.com/photo-1519451241324-20b4ea2c4220?w=600&q=80",
+]
+
+SHELTER_IMGS = [
+    "https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&q=80",
+    "https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=600&q=80",
+    "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=600&q=80",
+]
+
+MED_IMGS = [
+    "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&q=80",
+    "https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=600&q=80",
+    "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=600&q=80",
+]
+
+SUPPLY_IMGS = [
+    "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80",
+    "https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&q=80",
+    "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&q=80",
+    "https://images.unsplash.com/photo-1588964895597-cfccd6e2dbf9?w=600&q=80",
+]
+
+def _pick_img(pool, key):
+    return pool[sum(ord(c) for c in (key or "")) % len(pool)]
 
 def get_shelter_img(name, amenity, tags):
     img = fetch_wikimedia_image(name)
@@ -100,10 +142,10 @@ def get_shelter_img(name, amenity, tags):
     if tags.get("wikimedia_commons"):
         return f"https://commons.wikimedia.org/wiki/Special:FilePath/{urllib.parse.quote(tags['wikimedia_commons'])}"
     if amenity == "school":
-        return "https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=600&q=80"
+        return _pick_img(SCHOOL_IMGS, name)
     if amenity == "place_of_worship":
-        return "https://images.unsplash.com/photo-1563492065599-3520f775eeed?w=600&q=80"
-    return "https://images.unsplash.com/photo-1497366216548-37526070297c?w=600&q=80"
+        return _pick_img(TEMPLE_IMGS, name)
+    return _pick_img(SHELTER_IMGS, name)
 
 def get_supply_img(name, is_med):
     nl = name.lower()
@@ -114,9 +156,8 @@ def get_supply_img(name, is_med):
     if img:
         return img
     if is_med:
-        return "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600&q=80"
-    return "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=600&q=80"
-
+        return _pick_img(MED_IMGS, name)
+    return _pick_img(SUPPLY_IMGS, name)
 def format_place_name(base_name, tags, area, el_id):
     """จัดรูปแบบชื่อสถานที่และสาขาให้เป็นธรรมชาติและไม่ซ้ำกัน"""
     branch = tags.get("branch")
